@@ -1,0 +1,91 @@
+"""Registry of all configured auto-parts website scrapers."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from scrapers.base import BaseScraper
+from scrapers.partsshop import PartsShopSiteScraper
+from scrapers.partsshop_v2 import PartsShopV2Scraper
+from scrapers.solid import SolidScraper
+
+_REGISTRY: dict[str, BaseScraper] | None = None
+
+
+def _build_registry() -> dict[str, BaseScraper]:
+    scrapers: list[BaseScraper] = [
+        PartsShopSiteScraper(
+            source_id="proleter",
+            source_name="Пролетер АС",
+            source_url="https://proleter.partsshop.mk",
+            source_color="#3b82f6",
+            username_env="PARTSSHOP_USERNAME",
+            password_env="PARTSSHOP_PASSWORD",
+        ),
+        PartsShopV2Scraper(
+            source_id="lprmak",
+            source_name="ЛПР-Мак",
+            source_url="https://lprmak.partsshop.mk",
+            source_color="#10b981",
+            username_env="LPRMAK_USERNAME",
+            password_env="LPRMAK_PASSWORD",
+        ),
+        SolidScraper(),
+        PartsShopV2Scraper(
+            source_id="nikosan",
+            source_name="Никосан",
+            source_url="https://nikosan.partsshop.mk",
+            source_color="#f59e0b",
+            username_env="NIKOSAN_USERNAME",
+            password_env="NIKOSAN_PASSWORD",
+        ),
+        PartsShopSiteScraper(
+            source_id="unikomerc",
+            source_name="Уникомерц",
+            source_url="https://unikomerc.partsshop.mk",
+            source_color="#8b5cf6",
+            username_env="UNIKOMERC_USERNAME",
+            password_env="UNIKOMERC_PASSWORD",
+        ),
+        PartsShopSiteScraper(
+            source_id="dubrovkinja",
+            source_name="Дубровкиња",
+            source_url="https://dubrovkinja.partsshop.mk",
+            source_color="#ec4899",
+            username_env="DUBROVKINJA_USERNAME",
+            password_env="DUBROVKINJA_PASSWORD",
+        ),
+    ]
+    return {s.source_id: s for s in scrapers}
+
+
+def get_registry() -> dict[str, BaseScraper]:
+    global _REGISTRY
+    if _REGISTRY is None:
+        _REGISTRY = _build_registry()
+    return _REGISTRY
+
+
+def get_source(source_id: str) -> BaseScraper | None:
+    return get_registry().get(source_id)
+
+
+def list_sources() -> list[dict[str, Any]]:
+    return [s.metadata() for s in get_registry().values()]
+
+
+def resolve_sources(sources_param: str | None) -> list[BaseScraper]:
+    """Resolve a comma-separated `sources` query param into scraper instances."""
+    registry = get_registry()
+    if not sources_param or sources_param.strip().lower() in ("", "all"):
+        configured = [s for s in registry.values() if s.is_configured()]
+        return configured or list(registry.values())
+
+    selected: list[BaseScraper] = []
+    seen: set[str] = set()
+    for raw_id in sources_param.split(","):
+        sid = raw_id.strip().lower()
+        if sid in registry and sid not in seen:
+            seen.add(sid)
+            selected.append(registry[sid])
+    return selected

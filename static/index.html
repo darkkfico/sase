@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="mk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Пребарувач на Автоделови — Повеќе Веб-страници</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand-title">
+        <div class="brand-icon" aria-hidden="true">⚙</div>
+        <div>
+          <h1>Пребарувач на Автоделови</h1>
+          <p class="subtitle">Обединето пребарување по ОЕ или било кој број од повеќе веб-страници</p>
+        </div>
+      </div>
+      <div id="statusBadge" class="status-badge status-loading">Се поврзува…</div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <section class="search-card">
+      <form id="searchForm" class="search-form" novalidate>
+        <div class="search-input-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input
+            id="oeInput"
+            name="oe"
+            type="text"
+            class="search-input"
+            placeholder="Внесете ОЕ или било кој број (на пр. 1J0 422 804 A) и притиснете Enter…"
+            autocomplete="off"
+            spellcheck="false"
+            autofocus
+            required
+          />
+          <button type="button" id="clearBtn" class="clear-btn hidden" title="Исчисти пребарување" aria-label="Исчисти пребарување">&times;</button>
+        </div>
+        <button type="submit" id="searchBtn" class="btn btn-primary search-submit">
+          <span class="btn-label">Барај дел</span>
+        </button>
+      </form>
+
+      <div class="search-options">
+        <div class="segmented" role="radiogroup" aria-label="Тип на пребарување">
+          <button type="button" class="seg-btn active" data-kind="0">Било кој број</button>
+          <button type="button" class="seg-btn" data-kind="3">ОЕ број</button>
+          <button type="button" class="seg-btn" data-kind="1">Број на производ</button>
+          <button type="button" class="seg-btn" data-kind="2">Заменски број</button>
+        </div>
+
+        <label class="checkbox-pill">
+          <input type="checkbox" id="inStockOnly" />
+          <span>Само на залиха</span>
+        </label>
+      </div>
+
+      <div id="sourcesBar" class="sources-bar hidden" aria-label="Избор на веб-страници"></div>
+
+      <div id="recentSearches" class="recent-searches hidden"></div>
+    </section>
+
+    <div id="errorBanner" class="alert alert-error hidden" role="alert"></div>
+    <div id="sourceWarnings" class="alert alert-warn hidden" role="status"></div>
+
+    <div id="sourceTabs" class="source-tabs hidden" role="tablist" aria-label="Резултати по веб-страница"></div>
+
+    <section id="toolbar" class="toolbar hidden">
+      <div class="toolbar-left">
+        <span id="resultsMeta" class="results-meta"></span>
+      </div>
+      <div class="toolbar-controls">
+        <select id="sortSelect" class="select-control" aria-label="Сортирање">
+          <option value="default">Стандардно (на залиха прво)</option>
+          <option value="price_asc">Цена: најниска прво</option>
+          <option value="price_desc">Цена: највисока прво</option>
+          <option value="source">По веб-страница</option>
+        </select>
+        <select id="supplierFilter" class="select-control hidden" aria-label="Филтрирај по производител">
+          <option value="">Сите производители</option>
+        </select>
+        <select id="partFilter" class="select-control hidden" aria-label="Филтрирај по категорија">
+          <option value="">Сите категории</option>
+        </select>
+        <button type="button" id="loadAllRabatBtn" class="btn btn-secondary btn-sm">
+          Прикажи мои цени
+        </button>
+        <button type="button" id="exportCsvBtn" class="btn btn-ghost btn-sm">CSV</button>
+        <button type="button" id="exportJsonBtn" class="btn btn-ghost btn-sm">JSON</button>
+      </div>
+    </section>
+
+    <section id="loadingState" class="loading-grid hidden" aria-live="polite">
+      <div class="skeleton-card"></div>
+      <div class="skeleton-card"></div>
+      <div class="skeleton-card"></div>
+      <div class="skeleton-card"></div>
+    </section>
+
+    <section id="emptyState" class="empty-state hidden">
+      <div class="empty-icon">🔎</div>
+      <h2 id="emptyTitle">Не се пронајдени делови</h2>
+      <p id="emptyMessage">Проверете го ОЕ бројот или обидете се со пребарување по било кој број.</p>
+      <button type="button" id="fallbackAnyBtn" class="btn btn-primary hidden">
+        Пребарај во „Било кој број“
+      </button>
+    </section>
+
+    <section id="resultsList" class="results-list" aria-live="polite"></section>
+
+    <nav id="pagination" class="pagination hidden" aria-label="Страници со резултати"></nav>
+  </main>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
