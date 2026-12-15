@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from typing import Any
 
+from scrapers.autoblic import AutoBlicScraper
 from scrapers.base import BaseScraper
 from scrapers.partsshop import PartsShopSiteScraper
 from scrapers.partsshop_v2 import PartsShopV2Scraper
 from scrapers.solid import SolidScraper
+from scrapers.tetnet import TetNetScraper
 
 _REGISTRY: dict[str, BaseScraper] | None = None
 
@@ -55,6 +57,25 @@ def _build_registry() -> dict[str, BaseScraper]:
             username_env="DUBROVKINJA_USERNAME",
             password_env="DUBROVKINJA_PASSWORD",
         ),
+        TetNetScraper(
+            source_id="autostar",
+            source_name="АутоСтар",
+            source_url="https://www.autostar.mk",
+            api_base="https://vps.autostar.mk:3020",
+            source_color="#06b6d4",
+            username_env="AUTOSTAR_USERNAME",
+            password_env="AUTOSTAR_PASSWORD",
+        ),
+        TetNetScraper(
+            source_id="benfiko",
+            source_name="Бенфико",
+            source_url="https://www.benfiko.mk",
+            api_base="https://vps.benfiko.mk:3020",
+            source_color="#84cc16",
+            username_env="BENFIKO_USERNAME",
+            password_env="BENFIKO_PASSWORD",
+        ),
+        AutoBlicScraper(),
     ]
     return {s.source_id: s for s in scrapers}
 

@@ -191,10 +191,11 @@ class SolidScraper(BaseScraper):
                 src = img_el["src"].strip()
                 image_url = src if src.startswith(("http", "data:")) else urljoin(self.source_url + "/", src)
 
-            # Stock status
+            # Stock status (Note: Solid's unavailable.png has alt="available", so check exact filename!)
             qty_img = row.select_one("td.freeqty img")
-            qty_src = (qty_img.get("src") or "").lower() if qty_img else ""
-            if "available.png" in qty_src and "unavailable" not in qty_src:
+            qty_src = (qty_img.get("src") or "").strip().lower() if qty_img else ""
+            qty_filename = qty_src.rsplit("/", 1)[-1].split("?", 1)[0]
+            if qty_filename == "available.png":
                 in_stock = True
                 stock_status = "in_stock"
                 stock_label = "На залиха"

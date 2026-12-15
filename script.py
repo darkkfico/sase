@@ -280,16 +280,28 @@ class PartsShopClient:
             hidden_price = art_panel.select_one('input[name="Price"]')
             price_val = self._parse_price(hidden_price["value"] if hidden_price and hidden_price.get("value") else price_display)
 
-            # Stock status
-            on_stock_img = art_panel.select_one('img[src*="onstock"]')
-            delivery_el = art_panel.select_one(".delivery")
+            # Stock status (case-insensitive check for both onstock.png and onStock25x25.png)
+            col3 = art_panel.select_one(".col-3") or art_panel
+            col3_img_srcs = [
+                (img.get("src") or "").strip().lower()
+                for img in col3.select("img")
+            ]
+            has_on_stock_img = any(
+                "onstock" in src and "outof" not in src and "outoff" not in src
+                for src in col3_img_srcs
+            )
+            has_out_of_stock_img = any(
+                "outofstock" in src or "outoffstock" in src
+                for src in col3_img_srcs
+            )
+            delivery_el = col3.select_one(".delivery")
             delivery_text = delivery_el.get_text(" ", strip=True) if delivery_el else ""
 
-            if on_stock_img is not None:
+            if has_on_stock_img:
                 in_stock = True
                 stock_status = "in_stock"
                 stock_label = "На залиха"
-            elif "нема на залиха" in delivery_text.lower():
+            elif has_out_of_stock_img or "нема на залиха" in delivery_text.lower():
                 in_stock = False
                 stock_status = "out_of_stock"
                 stock_label = "Нема на залиха"

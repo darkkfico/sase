@@ -1,0 +1,97 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Run Automated Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: "requirements*.txt"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Run pytest suite
+        run: pytest -v
+
+  deploy:
+    name: Deploy to Production
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Option A: Webhook-based deploy (Render, Railway, Coolify, Dokploy, etc.)
+      - name: Trigger Deploy Webhook
+        if: ${{ secrets.DEPLOY_WEBHOOK_URL != '' }}
+        env:
+          DEPLOY_WEBHOOK_URL: ${{ secrets.DEPLOY_WEBHOOK_URL }}
+          DEPLOY_API_TOKEN: ${{ secrets.DEPLOY_API_TOKEN }}
+        run: |
+          if [ -n "$DEPLOY_API_TOKEN" ]; then
+            curl -fsSL -X POST "$DEPLOY_WEBHOOK_URL" \
+              -H "Authorization: Bearer $DEPLOY_API_TOKEN"
+          else
+            curl -fsSL -X POST "$DEPLOY_WEBHOOK_URL"
+          fi
+
+      # Option B: SSH deploy to a Linux VPS / server
+      - name: Deploy via SSH
+        if: ${{ secrets.DEPLOY_WEBHOOK_URL == '' && secrets.SSH_HOST != '' }}
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_APP_DIR: ${{ secrets.SSH_APP_DIR }}
+          DEPLOY_RESTART_CMD: ${{ secrets.DEPLOY_RESTART_CMD }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          PORT="${SSH_PORT:-22}"
+          ssh-keyscan -p "$PORT" "$SSH_HOST" >> ~/.ssh/known_hosts
+          ssh -i ~/.ssh/id_deploy -p "$PORT" "${SSH_USER}@${SSH_HOST}" "
+            set -e
+            cd \"${SSH_APP_DIR}\"
+            git fetch origin main
+            git reset --hard origin/main
+            .venv/bin/pip install -r requirements.txt
+            ${DEPLOY_RESTART_CMD:-sudo systemctl restart sase-web-app}
+          "
+
+      # Guard step if no deployment secrets have been configured yet
+      - name: Verify deployment target configured
+        if: ${{ secrets.DEPLOY_WEBHOOK_URL == '' && secrets.SSH_HOST == '' }}
+        run: |
+          echo "::warning::No deployment secrets configured yet (set DEPLOY_WEBHOOK_URL or SSH_HOST in Settings -> Secrets and variables -> Actions)."
+          exit 0

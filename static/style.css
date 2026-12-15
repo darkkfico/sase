@@ -476,14 +476,23 @@ body {
 .source-pill {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 0.74rem;
-  font-weight: 700;
-  padding: 3px 9px;
-  border-radius: 999px;
-  color: #fff;
-  background: rgba(59, 130, 246, 0.2);
-  border: 1px solid var(--source-color, var(--primary));
+  gap: 7px;
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  padding: 4px 12px;
+  border-radius: 7px;
+  color: #ffffff;
+  background-color: var(--source-color, var(--primary));
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(0, 0, 0, 0.22));
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.source-pill .source-dot {
+  background: #ffffff;
+  opacity: 0.9;
 }
 
 /* Toolbar */
@@ -644,18 +653,19 @@ body {
 }
 
 .brand-logo-wrap {
-  height: 26px;
+  height: 34px;
   background: #fff;
-  border-radius: 6px;
-  padding: 3px 8px;
+  border-radius: 7px;
+  padding: 4px 10px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
 }
 
 .brand-logo-wrap img {
-  max-height: 20px;
-  max-width: 110px;
+  max-height: 26px;
+  max-width: 124px;
   object-fit: contain;
 }
 
@@ -672,14 +682,15 @@ body {
 }
 
 .brand-tag {
-  font-size: 0.78rem;
-  font-weight: 700;
+  font-size: 1.02rem;
+  font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #93c5fd;
-  background: rgba(59, 130, 246, 0.16);
-  padding: 3px 9px;
-  border-radius: 6px;
+  color: #0f172a;
+  background: #f8fafc;
+  padding: 4px 12px;
+  border-radius: 7px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
 }
 
 .part-number-btn {

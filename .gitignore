@@ -4,3 +4,4 @@ __pycache__/
 *.pyc
 output/
 debug_html/
+.pytest_cache/

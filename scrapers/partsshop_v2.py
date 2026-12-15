@@ -60,8 +60,8 @@ class PartsShopV2Scraper(BaseScraper):
         session = requests.Session()
         retry = Retry(
             total=2,
-            backoff_factor=0.8,
-            status_forcelist=(500, 502, 503, 504),
+            backoff_factor=0.6,
+            status_forcelist=(502, 503, 504),
             allowed_methods=("GET", "POST"),
         )
         adapter = HTTPAdapter(max_retries=retry)
@@ -355,18 +355,19 @@ class PartsShopV2Scraper(BaseScraper):
         part_id: str,
         include_filters: bool,
     ) -> tuple[list[dict[str, Any]], dict[str, Any], dict[str, list[dict[str, str]]] | None]:
-        params: dict[str, str] = {
-            "filter": cleaned,
-            "searchType": str(kind),
-            "pageIndex": str(max(1, int(page))),
-        }
+        # PartsShop v2 (ThemeRed) throws HTTP 500 if searchType != 0; always use searchType=0
+        req_page = max(1, int(page))
+        params: dict[str, str] = {"filter": cleaned}
+        if req_page > 1 or supplier_id or part_id:
+            params["searchType"] = "0"
+            params["pageIndex"] = str(req_page)
         if supplier_id:
             params["sup_id"] = str(supplier_id)
         if part_id:
             params["tex_id"] = str(part_id)
 
         resp = self._auth_request("GET", "/Search", params=params)
-        return self._parse_search_page(resp.text, current_page=max(1, int(page)), include_filters=include_filters)
+        return self._parse_search_page(resp.text, current_page=req_page, include_filters=include_filters)
 
     def _collect_in_stock(
         self,
@@ -438,8 +439,8 @@ class PartsShopV2Scraper(BaseScraper):
         if not cleaned:
             raise ValueError("Бројот за пребарување не може да биде празен.")
 
-        # PartsShop v2 uses searchType=0 for universal/OE search
-        kind = "0" if str(article_kind) not in ("0", "1", "2", "3", "4", "5") else str(article_kind)
+        # PartsShop v2 only supports searchType=0 (other values return HTTP 500)
+        kind = "0"
         req_page = max(1, int(page))
         t0 = time.monotonic()
 
