@@ -4,6 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Пребарувач на Автоделови — Повеќе Веб-страници</title>
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem("parts_theme_v1") === "dark") {
+          document.documentElement.setAttribute("data-theme", "dark");
+        }
+      } catch (e) {}
+    })();
+  </script>
   <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
@@ -18,6 +27,9 @@
       </div>
       <div class="topbar-actions">
         <div id="statusBadge" class="status-badge status-loading">Се поврзува…</div>
+        <button type="button" id="themeToggleBtn" class="btn btn-ghost btn-sm" title="Промени тема" aria-label="Промени тема">
+          🌙 Темна
+        </button>
         <a href="/logout" class="btn btn-ghost btn-sm logout-btn">Одјави се</a>
       </div>
     </div>

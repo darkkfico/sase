@@ -19,8 +19,11 @@ const state = {
   sourcesKey: "parts_selected_sources_v1",
 };
 
+const THEME_KEY = "parts_theme_v1";
+
 const els = {
   statusBadge: document.getElementById("statusBadge"),
+  themeToggleBtn: document.getElementById("themeToggleBtn"),
   searchForm: document.getElementById("searchForm"),
   oeInput: document.getElementById("oeInput"),
   clearBtn: document.getElementById("clearBtn"),
@@ -825,5 +828,33 @@ els.pagination.addEventListener("click", (e) => {
   }
 });
 
+function applyTheme(theme) {
+  if (theme === "dark") {
+    document.documentElement.setAttribute("data-theme", "dark");
+    if (els.themeToggleBtn) els.themeToggleBtn.textContent = "☀️ Светла";
+  } else {
+    document.documentElement.removeAttribute("data-theme");
+    if (els.themeToggleBtn) els.themeToggleBtn.textContent = "🌙 Темна";
+  }
+}
+
+function initTheme() {
+  let saved = "light";
+  try {
+    if (localStorage.getItem(THEME_KEY) === "dark") saved = "dark";
+  } catch {}
+  applyTheme(saved);
+  if (els.themeToggleBtn) {
+    els.themeToggleBtn.addEventListener("click", () => {
+      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      try {
+        localStorage.setItem(THEME_KEY, next);
+      } catch {}
+      applyTheme(next);
+    });
+  }
+}
+
+initTheme();
 renderRecent();
 checkHealth();

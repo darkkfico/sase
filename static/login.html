@@ -4,9 +4,21 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Најава — Пребарувач на Автоделови</title>
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem("parts_theme_v1") === "dark") {
+          document.documentElement.setAttribute("data-theme", "dark");
+        }
+      } catch (e) {}
+    })();
+  </script>
   <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body class="login-body">
+  <button type="button" id="themeToggleBtn" class="btn btn-ghost btn-sm login-theme-btn" title="Промени тема" aria-label="Промени тема">
+    🌙 Темна
+  </button>
   <main class="login-wrap">
     <section class="login-card">
       <div class="login-header">
@@ -81,6 +93,25 @@
     const toggleBtn = document.getElementById("togglePassword");
     const eyeOpen = document.getElementById("eyeOpenIcon");
     const eyeClosed = document.getElementById("eyeClosedIcon");
+    const themeToggleBtn = document.getElementById("themeToggleBtn");
+    const THEME_KEY = "parts_theme_v1";
+
+    function applyTheme(theme) {
+      if (theme === "dark") {
+        document.documentElement.setAttribute("data-theme", "dark");
+        themeToggleBtn.textContent = "☀️ Светла";
+      } else {
+        document.documentElement.removeAttribute("data-theme");
+        themeToggleBtn.textContent = "🌙 Темна";
+      }
+    }
+
+    applyTheme(localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light");
+    themeToggleBtn.addEventListener("click", () => {
+      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      try { localStorage.setItem(THEME_KEY, next); } catch {}
+      applyTheme(next);
+    });
 
     toggleBtn.addEventListener("click", () => {
       const showing = pwdInput.type === "text";
