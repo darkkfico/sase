@@ -36,15 +36,34 @@
 
         <div class="form-field">
           <label for="password">Лозинка</label>
-          <input
-            id="password"
-            name="password"
-            type="password"
-            class="login-input"
-            placeholder="Внесете лозинка"
-            autocomplete="current-password"
-            required
-          />
+          <div class="password-wrap">
+            <input
+              id="password"
+              name="password"
+              type="password"
+              class="login-input password-input"
+              placeholder="Внесете лозинка"
+              autocomplete="current-password"
+              required
+            />
+            <button
+              type="button"
+              id="togglePassword"
+              class="password-toggle"
+              aria-label="Прикажи лозинка"
+              title="Прикажи лозинка"
+            >
+              <svg id="eyeOpenIcon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <svg id="eyeClosedIcon" class="hidden" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
+                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
+                <line x1="1" y1="1" x2="23" y2="23"></line>
+              </svg>
+            </button>
+          </div>
         </div>
 
         <button type="submit" id="loginBtn" class="btn btn-primary login-submit">
@@ -58,6 +77,21 @@
     const form = document.getElementById("loginForm");
     const errBox = document.getElementById("loginError");
     const btn = document.getElementById("loginBtn");
+    const pwdInput = document.getElementById("password");
+    const toggleBtn = document.getElementById("togglePassword");
+    const eyeOpen = document.getElementById("eyeOpenIcon");
+    const eyeClosed = document.getElementById("eyeClosedIcon");
+
+    toggleBtn.addEventListener("click", () => {
+      const showing = pwdInput.type === "text";
+      pwdInput.type = showing ? "password" : "text";
+      eyeOpen.classList.toggle("hidden", !showing);
+      eyeClosed.classList.toggle("hidden", showing);
+      const label = showing ? "Прикажи лозинка" : "Сокриј лозинка";
+      toggleBtn.setAttribute("aria-label", label);
+      toggleBtn.setAttribute("title", label);
+      pwdInput.focus();
+    });
 
     if (new URLSearchParams(window.location.search).get("error")) {
       errBox.classList.remove("hidden");
