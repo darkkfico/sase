@@ -2,20 +2,25 @@
 
 from __future__ import annotations
 
+import base64
 import csv
+import hashlib
+import hmac
 import io
 import json
 import os
 import re
+import secrets
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
 import requests
-from fastapi import FastAPI, HTTPException, Query
+from dotenv import load_dotenv
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from scrapers import get_source, list_sources, resolve_sources
@@ -24,6 +29,13 @@ from script import ARTICLE_KINDS
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
+
+load_dotenv(BASE_DIR / ".env", override=False)
+
+SESSION_COOKIE_NAME = "parts_session"
+SESSION_TTL_SECONDS = 60 * 60 * 24 * 7  # 7 days
+_FALLBACK_SECRET = secrets.token_urlsafe(32)
+PUBLIC_PATHS = {"/health", "/login", "/logout", "/static/style.css"}
 
 app = FastAPI(
     title="Автоделови — Пребарување по ОЕ број (повеќе веб-страници)",
@@ -55,6 +67,65 @@ if _cors_origins:
 
 if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+
+def _get_auth_secret() -> bytes:
+    return (os.getenv("APP_AUTH_SECRET", "").strip() or _FALLBACK_SECRET).encode("utf-8")
+
+
+def _create_session_token(username: str) -> str:
+    exp = int(time.time()) + SESSION_TTL_SECONDS
+    payload = base64.urlsafe_b64encode(f"{username}:{exp}".encode("utf-8")).decode("ascii")
+    sig = hmac.new(_get_auth_secret(), payload.encode("ascii"), hashlib.sha256).hexdigest()
+    return f"{payload}.{sig}"
+
+
+def _verify_session_token(token: str | None) -> str | None:
+    if not token or "." not in token:
+        return None
+    payload, sig = token.rsplit(".", 1)
+    expected = hmac.new(_get_auth_secret(), payload.encode("ascii"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig, expected):
+        return None
+    try:
+        decoded = base64.urlsafe_b64decode(payload.encode("ascii")).decode("utf-8")
+        username, exp_str = decoded.rsplit(":", 1)
+        if int(exp_str) < int(time.time()):
+            return None
+        return username
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _verify_user_credentials(username: str, password: str) -> bool:
+    expected_user = os.getenv("APP_AUTH_USERNAME", "").strip()
+    expected_pass = os.getenv("APP_AUTH_PASSWORD", "")
+    if not expected_user or not expected_pass:
+        return False
+    return hmac.compare_digest(username.strip(), expected_user) and hmac.compare_digest(
+        password, expected_pass
+    )
+
+
+def _is_https_request(request: Request) -> bool:
+    proto = request.headers.get("x-forwarded-proto", "")
+    return request.url.scheme == "https" or proto.lower() == "https"
+
+
+@app.middleware("http")
+async def require_login_middleware(request: Request, call_next: Any) -> Response:
+    path = request.url.path
+    if path in PUBLIC_PATHS:
+        return await call_next(request)
+
+    user = _verify_session_token(request.cookies.get(SESSION_COOKIE_NAME))
+    if user is None:
+        if path.startswith("/api/"):
+            return JSONResponse(status_code=401, content={"detail": "Потребна е најава."})
+        return RedirectResponse(url="/login", status_code=302)
+
+    request.state.user = user
+    return await call_next(request)
 
 
 def _require_source(source_id: str) -> BaseScraper:
@@ -274,6 +345,65 @@ def _aggregate_search(
         ),
         "elapsed_ms": elapsed_ms,
     }
+
+
+@app.get("/login")
+def login_page(request: Request) -> Response:
+    if _verify_session_token(request.cookies.get(SESSION_COOKIE_NAME)):
+        return RedirectResponse(url="/", status_code=302)
+    login_html = STATIC_DIR / "login.html"
+    if not login_html.exists():
+        raise HTTPException(status_code=404, detail="Login page not found.")
+    return FileResponse(login_html)
+
+
+@app.post("/login")
+async def login_submit(request: Request) -> Response:
+    content_type = (request.headers.get("content-type") or "").lower()
+    if "application/json" in content_type:
+        body = await request.json()
+        username = str(body.get("username") or "")
+        password = str(body.get("password") or "")
+        wants_json = True
+    else:
+        from urllib.parse import parse_qs
+
+        raw_body = (await request.body()).decode("utf-8", errors="ignore")
+        parsed = parse_qs(raw_body)
+        username = (parsed.get("username") or [""])[0]
+        password = (parsed.get("password") or [""])[0]
+        wants_json = False
+
+    if not _verify_user_credentials(username, password):
+        if wants_json:
+            return JSONResponse(
+                status_code=401,
+                content={"detail": "Погрешно корисничко име или лозинка."},
+            )
+        return RedirectResponse(url="/login?error=1", status_code=302)
+
+    token = _create_session_token(username.strip())
+    response: Response = (
+        JSONResponse({"status": "ok", "username": username.strip()})
+        if wants_json
+        else RedirectResponse(url="/", status_code=302)
+    )
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=token,
+        max_age=SESSION_TTL_SECONDS,
+        httponly=True,
+        samesite="lax",
+        secure=_is_https_request(request),
+    )
+    return response
+
+
+@app.api_route("/logout", methods=["GET", "POST"])
+def logout() -> RedirectResponse:
+    response = RedirectResponse(url="/login", status_code=302)
+    response.delete_cookie(key=SESSION_COOKIE_NAME)
+    return response
 
 
 @app.get("/")

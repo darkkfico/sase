@@ -251,6 +251,10 @@ async function runSearch({ resetFilters = true, page = 1 } = {}) {
 
   try {
     const resp = await fetch(`/api/search?${params.toString()}`);
+    if (resp.status === 401) {
+      window.location.href = "/login";
+      return;
+    }
     const data = await resp.json();
     if (!resp.ok) {
       throw new Error(data.detail || `Барањето не успеа (${resp.status})`);

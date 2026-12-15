@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="mk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Најава — Пребарувач на Автоделови</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body class="login-body">
+  <main class="login-wrap">
+    <section class="login-card">
+      <div class="login-header">
+        <div class="brand-icon login-icon" aria-hidden="true">⚙</div>
+        <h1>Пребарувач на Автоделови</h1>
+        <p class="subtitle">Најавете се за пристап до пребарувањето</p>
+      </div>
+
+      <div id="loginError" class="alert alert-error hidden" role="alert">
+        Погрешно корисничко име или лозинка.
+      </div>
+
+      <form id="loginForm" class="login-form" method="post" action="/login">
+        <div class="form-field">
+          <label for="username">Корисничко име</label>
+          <input
+            id="username"
+            name="username"
+            type="text"
+            class="login-input"
+            placeholder="Внесете корисничко име"
+            autocomplete="username"
+            autofocus
+            required
+          />
+        </div>
+
+        <div class="form-field">
+          <label for="password">Лозинка</label>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            class="login-input"
+            placeholder="Внесете лозинка"
+            autocomplete="current-password"
+            required
+          />
+        </div>
+
+        <button type="submit" id="loginBtn" class="btn btn-primary login-submit">
+          Најави се
+        </button>
+      </form>
+    </section>
+  </main>
+
+  <script>
+    const form = document.getElementById("loginForm");
+    const errBox = document.getElementById("loginError");
+    const btn = document.getElementById("loginBtn");
+
+    if (new URLSearchParams(window.location.search).get("error")) {
+      errBox.classList.remove("hidden");
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errBox.classList.add("hidden");
+      btn.disabled = true;
+      btn.textContent = "Се најавува…";
+
+      try {
+        const resp = await fetch("/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: document.getElementById("username").value.trim(),
+            password: document.getElementById("password").value,
+          }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          errBox.textContent = data.detail || "Погрешно корисничко име или лозинка.";
+          errBox.classList.remove("hidden");
+          btn.disabled = false;
+          btn.textContent = "Најави се";
+          return;
+        }
+        window.location.href = "/";
+      } catch {
+        errBox.textContent = "Грешка при поврзување со серверот.";
+        errBox.classList.remove("hidden");
+        btn.disabled = false;
+        btn.textContent = "Најави се";
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,10 +1,11 @@
-"""Offline-safe smoke and parser unit tests for CI/CD."""
+"""Offline-safe smoke, auth, and parser unit tests for CI/CD."""
 
 from __future__ import annotations
 
 from typing import Any
 from unittest.mock import patch
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app import app
@@ -14,29 +15,96 @@ from scrapers.partsshop_v2 import PartsShopV2Scraper
 from scrapers.solid import SolidScraper
 from script import PartsShopClient
 
-client = TestClient(app)
+
+@pytest.fixture(autouse=True)
+def _set_test_auth_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("APP_AUTH_USERNAME", "testuser")
+    monkeypatch.setenv("APP_AUTH_PASSWORD", "testpass123")
+    monkeypatch.setenv("APP_AUTH_SECRET", "test-secret-key-for-ci")
+
+
+@pytest.fixture()
+def anon_client() -> TestClient:
+    return TestClient(app)
+
+
+@pytest.fixture()
+def auth_client() -> TestClient:
+    c = TestClient(app)
+    resp = c.post("/login", json={"username": "testuser", "password": "testpass123"})
+    assert resp.status_code == 200
+    return c
 
 
 # ---------------------------------------------------------------------------
-# 1. API & Frontend smoke tests
+# 1. Authentication & route protection tests
 # ---------------------------------------------------------------------------
 
-def test_index_serves_macedonian_frontend() -> None:
-    resp = client.get("/")
+def test_unauthenticated_root_redirects_to_login(anon_client: TestClient) -> None:
+    resp = anon_client.get("/", follow_redirects=False)
+    assert resp.status_code == 302
+    assert resp.headers["location"] == "/login"
+
+
+def test_unauthenticated_api_returns_401(anon_client: TestClient) -> None:
+    resp = anon_client.get("/api/sources")
+    assert resp.status_code == 401
+    resp2 = anon_client.get("/api/search", params={"oe": "1J0422804A"})
+    assert resp2.status_code == 401
+
+
+def test_login_page_accessible_without_auth(anon_client: TestClient) -> None:
+    resp = anon_client.get("/login")
+    assert resp.status_code == 200
+    assert 'id="loginForm"' in resp.text
+    assert "register" not in resp.text.lower()
+
+
+def test_login_rejects_wrong_credentials(anon_client: TestClient) -> None:
+    resp = anon_client.post("/login", json={"username": "testuser", "password": "wrong"})
+    assert resp.status_code == 401
+
+
+def test_login_and_logout_flow(anon_client: TestClient) -> None:
+    resp = anon_client.post("/login", json={"username": "testuser", "password": "testpass123"})
+    assert resp.status_code == 200
+    assert "parts_session" in anon_client.cookies
+
+    # Now authenticated: can reach /
+    home = anon_client.get("/", follow_redirects=False)
+    assert home.status_code == 200
+
+    # Logout clears session and redirects to /login
+    out = anon_client.get("/logout", follow_redirects=False)
+    assert out.status_code == 302
+    assert out.headers["location"] == "/login"
+
+    # After logout, / redirects to /login again
+    after = anon_client.get("/", follow_redirects=False)
+    assert after.status_code == 302
+    assert after.headers["location"] == "/login"
+
+
+def test_railway_health_endpoint_stays_public(anon_client: TestClient) -> None:
+    resp = anon_client.get("/health")
+    assert resp.status_code == 200
+    assert resp.json() == {"status": "ok"}
+
+
+# ---------------------------------------------------------------------------
+# 2. Authenticated API & Frontend smoke tests
+# ---------------------------------------------------------------------------
+
+def test_index_serves_macedonian_frontend(auth_client: TestClient) -> None:
+    resp = auth_client.get("/")
     assert resp.status_code == 200
     assert "text/html" in resp.headers["content-type"]
     assert 'id="oeInput"' in resp.text
     assert 'lang="mk"' in resp.text
 
 
-def test_railway_health_endpoint() -> None:
-    resp = client.get("/health")
-    assert resp.status_code == 200
-    assert resp.json() == {"status": "ok"}
-
-
-def test_health_endpoint() -> None:
-    resp = client.get("/api/health")
+def test_health_endpoint(auth_client: TestClient) -> None:
+    resp = auth_client.get("/api/health")
     assert resp.status_code == 200
     data = resp.json()
     assert data["status"] == "ok"
@@ -44,8 +112,8 @@ def test_health_endpoint() -> None:
     assert data["total_sources"] >= 1
 
 
-def test_sources_endpoint_lists_registered_scrapers() -> None:
-    resp = client.get("/api/sources")
+def test_sources_endpoint_lists_registered_scrapers(auth_client: TestClient) -> None:
+    resp = auth_client.get("/api/sources")
     assert resp.status_code == 200
     data = resp.json()
     ids = {s["id"] for s in data["sources"]}
@@ -63,28 +131,28 @@ def test_sources_endpoint_lists_registered_scrapers() -> None:
     assert expected.issubset(ids)
 
 
-def test_search_rejects_short_query() -> None:
-    resp = client.get("/api/search", params={"oe": "a"})
+def test_search_rejects_short_query(auth_client: TestClient) -> None:
+    resp = auth_client.get("/api/search", params={"oe": "a"})
     assert resp.status_code == 400
 
 
-def test_proxy_image_blocks_path_traversal() -> None:
-    resp = client.get("/api/source/proleter/proxy-image", params={"path": "/etc/passwd"})
+def test_proxy_image_blocks_path_traversal(auth_client: TestClient) -> None:
+    resp = auth_client.get("/api/source/proleter/proxy-image", params={"path": "/etc/passwd"})
     assert resp.status_code == 400
-    resp2 = client.get(
+    resp2 = auth_client.get(
         "/api/source/proleter/proxy-image",
         params={"path": "/Content/images/../../.env"},
     )
     assert resp2.status_code == 400
 
 
-def test_unknown_source_returns_404() -> None:
-    resp = client.get("/api/source/nonexistent_site/article/123")
+def test_unknown_source_returns_404(auth_client: TestClient) -> None:
+    resp = auth_client.get("/api/source/nonexistent_site/article/123")
     assert resp.status_code == 404
 
 
 # ---------------------------------------------------------------------------
-# 2. Multi-site aggregation & fault isolation (mocked, no network)
+# 3. Multi-site aggregation & fault isolation (mocked, no network)
 # ---------------------------------------------------------------------------
 
 class _FakeOkScraper(BaseScraper):
@@ -141,9 +209,12 @@ class _FakeFailScraper(BaseScraper):
         raise RuntimeError("Simulated upstream failure")
 
 
-def test_multisite_search_isolates_failing_source() -> None:
+def test_multisite_search_isolates_failing_source(auth_client: TestClient) -> None:
     with patch("app.resolve_sources", return_value=[_FakeOkScraper(), _FakeFailScraper()]):
-        resp = client.get("/api/search", params={"oe": "1J0422804A", "sources": "all", "in_stock_only": "true"})
+        resp = auth_client.get(
+            "/api/search",
+            params={"oe": "1J0422804A", "sources": "all", "in_stock_only": "true"},
+        )
     assert resp.status_code == 200
     data = resp.json()
     assert data["count"] == 1
@@ -154,7 +225,7 @@ def test_multisite_search_isolates_failing_source() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 3. Stock-availability parser regression tests
+# 4. Stock-availability parser regression tests
 # ---------------------------------------------------------------------------
 
 def test_partsshop_v1_detects_case_insensitive_onstock_and_outoffstock() -> None:
