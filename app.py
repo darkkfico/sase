@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import os
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -13,6 +14,7 @@ from typing import Any
 
 import requests
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -27,6 +29,29 @@ app = FastAPI(
     title="Автоделови — Пребарување по ОЕ број (повеќе веб-страници)",
     version="2.0.0",
 )
+
+
+def _get_cors_origins() -> list[str]:
+    origins: list[str] = []
+    for env_name in ("FRONTEND_URL", "CORS_ORIGINS"):
+        raw = os.getenv(env_name, "").strip()
+        if raw:
+            for item in raw.split(","):
+                cleaned = item.strip().rstrip("/")
+                if cleaned and cleaned not in origins:
+                    origins.append(cleaned)
+    return origins
+
+
+_cors_origins = _get_cors_origins()
+if _cors_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=_cors_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
 if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
@@ -259,6 +284,12 @@ def serve_index() -> FileResponse:
     return FileResponse(index_path)
 
 
+@app.get("/health")
+def railway_health() -> dict[str, str]:
+    """Lightweight liveness check for Railway / load balancers."""
+    return {"status": "ok"}
+
+
 @app.get("/api/sources")
 def get_sources() -> dict[str, Any]:
     sources = list_sources()
@@ -435,4 +466,9 @@ def export_results(
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run("app:app", host="127.0.0.1", port=8000, reload=True)
+    uvicorn.run(
+        "app:app",
+        host=os.getenv("HOST", "0.0.0.0"),
+        port=int(os.getenv("PORT", "8000")),
+        reload=os.getenv("RELOAD", "false").lower() == "true",
+    )

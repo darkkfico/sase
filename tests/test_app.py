@@ -29,6 +29,12 @@ def test_index_serves_macedonian_frontend() -> None:
     assert 'lang="mk"' in resp.text
 
 
+def test_railway_health_endpoint() -> None:
+    resp = client.get("/health")
+    assert resp.status_code == 200
+    assert resp.json() == {"status": "ok"}
+
+
 def test_health_endpoint() -> None:
     resp = client.get("/api/health")
     assert resp.status_code == 200
