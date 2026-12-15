@@ -370,7 +370,7 @@ def login_page(request: Request) -> Response:
     login_html = STATIC_DIR / "login.html"
     if not login_html.exists():
         raise HTTPException(status_code=404, detail="Login page not found.")
-    return FileResponse(login_html)
+    return FileResponse(login_html, headers={"Cache-Control": "no-cache"})
 
 
 @app.post("/login")
@@ -427,7 +427,7 @@ def serve_index() -> FileResponse:
     index_path = STATIC_DIR / "index.html"
     if not index_path.exists():
         raise HTTPException(status_code=404, detail="Frontend not found.")
-    return FileResponse(index_path)
+    return FileResponse(index_path, headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/health")
