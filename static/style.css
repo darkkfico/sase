@@ -1115,3 +1115,19 @@ body {
   right: 20px;
   background: var(--surface);
 }
+
+.brand-logo-img {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.25));
+}
+
+.login-logo-img {
+  width: 68px;
+  height: 68px;
+  margin: 0 auto 14px;
+  display: block;
+}

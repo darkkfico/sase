@@ -35,7 +35,15 @@ load_dotenv(BASE_DIR / ".env", override=False)
 SESSION_COOKIE_NAME = "parts_session"
 SESSION_TTL_SECONDS = 60 * 60 * 24 * 7  # 7 days
 _FALLBACK_SECRET = secrets.token_urlsafe(32)
-PUBLIC_PATHS = {"/health", "/login", "/logout", "/static/style.css"}
+PUBLIC_PATHS = {
+    "/health",
+    "/login",
+    "/logout",
+    "/favicon.ico",
+    "/static/style.css",
+    "/static/logo.png",
+    "/static/favicon.png",
+}
 
 app = FastAPI(
     title="Автоделови — Пребарување по ОЕ број (повеќе веб-страници)",
@@ -345,6 +353,14 @@ def _aggregate_search(
         ),
         "elapsed_ms": elapsed_ms,
     }
+
+
+@app.get("/favicon.ico")
+def serve_favicon() -> FileResponse:
+    fav = STATIC_DIR / "favicon.png"
+    if not fav.exists():
+        raise HTTPException(status_code=404, detail="Favicon not found.")
+    return FileResponse(fav, media_type="image/png")
 
 
 @app.get("/login")
