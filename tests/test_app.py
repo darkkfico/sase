@@ -13,6 +13,7 @@ from scrapers.autoblic import AutoBlicScraper
 from scrapers.base import BaseScraper
 from scrapers.partsshop_v2 import PartsShopV2Scraper
 from scrapers.solid import SolidScraper
+from scrapers.topmotive import TopMotiveScraper
 from script import PartsShopClient
 
 
@@ -127,6 +128,8 @@ def test_sources_endpoint_lists_registered_scrapers(auth_client: TestClient) -> 
         "autostar",
         "benfiko",
         "autoblic",
+        "megaautoparts",
+        "ciak",
     }
     assert expected.issubset(ids)
 
@@ -379,3 +382,12 @@ def test_partsshop_v2_parses_success_and_failure_badges() -> None:
     assert len(items) == 2
     assert items[0]["in_stock"] is True
     assert items[1]["in_stock"] is False
+
+
+def test_topmotive_classifies_ciak_and_megaautoparts_stock_and_prices() -> None:
+    assert TopMotiveScraper._classify_stock(".../13.gif", "Dostapno vo maticniot magacin")[0] is True
+    assert TopMotiveScraper._classify_stock(".../7.gif", "Kolicina dostapna vo rok od 24 casa")[0] is True
+    assert TopMotiveScraper._classify_stock(".../1.gif", "Available")[0] is True
+    assert TopMotiveScraper._classify_stock(".../5.gif", "Nedefinirano")[0] is False
+    assert TopMotiveScraper._classify_stock(".../2.gif", "Not Available")[0] is False
+    assert TopMotiveScraper._classify_stock(".../11.png", "Article available in 3 - 4 days")[0] is False

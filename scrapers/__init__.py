@@ -10,6 +10,7 @@ from scrapers.partsshop import PartsShopSiteScraper
 from scrapers.partsshop_v2 import PartsShopV2Scraper
 from scrapers.solid import SolidScraper
 from scrapers.tetnet import TetNetScraper
+from scrapers.topmotive import TopMotiveScraper
 
 _REGISTRY: dict[str, BaseScraper] | None = None
 
@@ -76,6 +77,28 @@ def _build_registry() -> dict[str, BaseScraper]:
             password_env="BENFIKO_PASSWORD",
         ),
         AutoBlicScraper(),
+        TopMotiveScraper(
+            source_id="megaautoparts",
+            source_name="Мега Ауто Партс",
+            default_login_url="https://web1.carparts-cat.com/Login.aspx?11=70&14=25&12=1003",
+            source_color="#0ea5e9",
+            login_url_env="MEGAAUTOPARTS_LOGIN_URL",
+            username_env="MEGAAUTOPARTS_USERNAME",
+            password_env="MEGAAUTOPARTS_PASSWORD",
+            erp_batch_size=5,
+            max_erp_items=25,
+        ),
+        TopMotiveScraper(
+            source_id="ciak",
+            source_name="Ц.И.А.К.",
+            default_login_url="https://web1.carparts-cat.com/Login.aspx?11=328&14=25",
+            source_color="#eab308",
+            login_url_env="CIAK_LOGIN_URL",
+            username_env="CIAK_USERNAME",
+            password_env="CIAK_PASSWORD",
+            erp_batch_size=5,
+            max_erp_items=25,
+        ),
     ]
     return {s.source_id: s for s in scrapers}
 
