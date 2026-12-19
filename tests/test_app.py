@@ -257,48 +257,54 @@ def test_partsshop_v1_detects_case_insensitive_onstock_and_outoffstock() -> None
     assert items[1]["in_stock"] is False
 
 
-def test_autoblic_distinguishes_avail_tick_from_noavail_cross() -> None:
+def test_autoblic_distinguishes_in_stock_from_out_of_stock_and_parses_rabat() -> None:
     html = """
-    <table class="tdlist">
-      <tr class="cols">
-        <td class="tdbrand"><a class="b">SARDES</a><div>SO1029</div></td>
-        <td><img src="/autoparts/templates/partslist/default/images/no-photo.png"/></td>
-        <td><b>Филтер за масло</b></td>
-        <td><a class="popup" href="/autoparts/props.php?of=111"></a></td>
-        <td>
-          <table class="listprice">
-            <tr class="trow tgreen">
-              <td class="avail"><img src="/autoparts/media/images/avail.png"/></td>
-              <td class="cost">291.00</td>
-              <td class="tocart"><input class="qty-input" max="62"/></td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-      <tr class="cols">
-        <td class="tdbrand"><a class="b">MAXGEAR</a><div>260735</div></td>
-        <td><img src="/autoparts/templates/partslist/default/images/no-photo.png"/></td>
-        <td><b>Филтер за масло</b></td>
-        <td><a class="popup" href="/autoparts/props.php?of=222"></a></td>
-        <td>
-          <table class="listprice">
-            <tr class="trow tgreen">
-              <td class="avail"><img src="/autoparts/media/images/noavail.png"/></td>
-              <td class="cost">311.00</td>
-              <td class="tocart"></td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
+    <ul class="cards cards--list" data-results="">
+      <li class="card is-in-stock" data-brand="SARDES" data-stock="1" data-price="183.33">
+        <div class="card__img"><img src="/media/articles/SARDES/SO1029.jpg"/></div>
+        <div class="card__body">
+          <button class="card__title">Филтер масло голф СО 1029</button>
+          <div class="card__number">Арт. број: <span class="mono">SO1029</span></div>
+          <ul class="card__criteria"><li><span>Visina [mm]:</span> 100 mm</li></ul>
+          <div class="card__oe"><a class="oe-chip">VAG <span class="mono">03L 115 466</span></a></div>
+        </div>
+        <div class="card__buy">
+          <div class="price-pair">
+            <div class="price-pair__row--retail"><span class="price-pair__value">291,00 ден.</span></div>
+            <div class="price-pair__row--net"><span class="price-pair__off">−37%</span><span class="price-pair__value">183,33 ден.</span></div>
+          </div>
+          <div class="stock stock--ok">На залиха</div>
+          <form><input name="erp_code" value="06551"/></form>
+        </div>
+      </li>
+      <li class="card is-out" data-brand="MAXGEAR" data-stock="0" data-price="195.93">
+        <div class="card__body">
+          <button class="card__title">Филтер масло</button>
+          <div class="card__number">Арт. број: <span class="mono">260735</span></div>
+        </div>
+        <div class="card__buy">
+          <div class="price-pair">
+            <div class="price-pair__row--retail"><span class="price-pair__value">311,00 ден.</span></div>
+            <div class="price-pair__row--net"><span class="price-pair__off">−37%</span><span class="price-pair__value">195,93 ден.</span></div>
+          </div>
+          <div class="stock stock--no">Нема на залиха</div>
+          <form><input name="erp_code" value="09999"/></form>
+        </div>
+      </li>
+    </ul>
     """
     scraper = AutoBlicScraper()
-    items, _ = scraper._parse_page(html, art_clean="03L115562", current_page=1)
+    items = scraper._parse_results(html, query="03L115562")
     assert len(items) == 2
     assert items[0]["brand"] == "SARDES" and items[0]["in_stock"] is True
-    assert items[0]["stock_label"] == "На залиха (62)"
+    assert items[0]["price"] == 291.0 and items[0]["has_rabat"] is True
     assert items[1]["brand"] == "MAXGEAR" and items[1]["in_stock"] is False
     assert items[1]["stock_status"] == "out_of_stock"
+    rabat = scraper.get_rabat_price("06551")
+    assert rabat["percent_rabat"] == 37 and rabat["rabat_price"] == 183.33
+    extra = scraper.get_article_extra("06551")
+    assert extra["oe_numbers"] == ["03L 115 466"]
+    assert extra["specifications"][0] == {"key": "Visina [mm]", "value": "100 mm"}
 
 
 def test_solid_checks_exact_available_filename_not_alt_attr() -> None:
