@@ -66,11 +66,11 @@ class AutoBlicScraper(BaseScraper):
 
     @staticmethod
     def _read_creds() -> tuple[str, str]:
-        load_dotenv(ENV_PATH, override=False)
-        return (
-            os.getenv("AUTOBLIC_USERNAME", "").strip(),
-            os.getenv("AUTOBLIC_PASSWORD", "").strip(),
-        )
+        if ENV_PATH.exists():
+            load_dotenv(ENV_PATH, override=True)
+        user = os.getenv("AUTOBLIC_USERNAME", "").strip().strip("'\"")
+        pwd = os.getenv("AUTOBLIC_PASSWORD", "").strip().strip("'\"")
+        return user, pwd
 
     def is_configured(self) -> bool:
         user, pwd = self._read_creds()
@@ -118,15 +118,27 @@ class AutoBlicScraper(BaseScraper):
                 "password": pwd,
                 "remember": "1",
             },
-            headers={"Referer": login_url},
+            headers={
+                "Referer": login_url,
+                "Origin": self.source_url,
+            },
             allow_redirects=True,
             timeout=self.timeout,
         )
         if resp.status_code == 429:
             raise ScraperRateLimitError("Премногу барања кон katalog.autoblic.mk.")
+        if resp.status_code == 419:
+            raise ScraperAuthError("Истечен CSRF токен (419) на katalog.autoblic.mk.")
         resp.raise_for_status()
         if self._looks_like_login(resp):
-            raise ScraperAuthError("Најавата на katalog.autoblic.mk не успеа.")
+            err_soup = BeautifulSoup(resp.text, "lxml")
+            errs = [
+                el.get_text(" ", strip=True)
+                for el in err_soup.select(".alert, .error, .invalid-feedback, [role='alert']")
+                if el.get_text(strip=True)
+            ]
+            detail = f" ({'; '.join(errs)})" if errs else ""
+            raise ScraperAuthError(f"Најавата на katalog.autoblic.mk не успеа{detail}.")
         self._logged_in = True
 
     def _auth_get(self, path: str, **kwargs: Any) -> requests.Response:
