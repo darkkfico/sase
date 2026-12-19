@@ -16,7 +16,7 @@ const state = {
   rabatCache: new Map(),
   extraCache: new Map(),
   recentKey: "proleter_recent_oe_v1",
-  sourcesKey: "parts_selected_sources_v1",
+  deselectedSourcesKey: "parts_deselected_sources_v1",
 };
 
 const THEME_KEY = "parts_theme_v1";
@@ -104,10 +104,12 @@ function renderRecent() {
   els.recentSearches.classList.remove("hidden");
 }
 
-/* Избор на веб-страници */
+/* Избор на веб-страници (чува само рачно исклучени извори, па секој нов сајт е вклучен по дифолт) */
 function saveSelectedSources() {
   try {
-    localStorage.setItem(state.sourcesKey, JSON.stringify(state.selectedSources));
+    const configuredIds = state.availableSources.filter((s) => s.configured).map((s) => s.id);
+    const deselected = configuredIds.filter((id) => !state.selectedSources.includes(id));
+    localStorage.setItem(state.deselectedSourcesKey, JSON.stringify(deselected));
   } catch {}
 }
 
@@ -162,12 +164,12 @@ async function checkHealth() {
     state.availableSources = data.sources || [];
 
     const configuredIds = state.availableSources.filter((s) => s.configured).map((s) => s.id);
-    let saved = [];
+    let deselected = [];
     try {
-      saved = JSON.parse(localStorage.getItem(state.sourcesKey) || "[]");
+      deselected = JSON.parse(localStorage.getItem(state.deselectedSourcesKey) || "[]");
     } catch {}
-    const validSaved = saved.filter((id) => configuredIds.includes(id));
-    state.selectedSources = validSaved.length ? validSaved : configuredIds;
+    const selected = configuredIds.filter((id) => !deselected.includes(id));
+    state.selectedSources = selected.length ? selected : configuredIds;
 
     renderSourcesBar();
 
